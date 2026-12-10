@@ -2,6 +2,744 @@
 openapi: 3.1.0
 info:
   title: studentms
-  version: architecture-v0
+  version: architecture-v2
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /account/deletion-request:
+    post:
+      summary: Request account deletion; records request and discloses lawfully retained
+        records.
+      description: Request account deletion; records request and discloses lawfully
+        retained records.
+      operationId: post_account_deletion_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{}'
+      responses:
+        '200':
+          description: 202 with timeframe and retained-records note
+      security:
+      - bearerAuth: []
+  /assignments/{id}:
+    patch:
+      summary: Edit assignment details or extend due date; preserves submissions;
+        new deadline governs late-flagging and resubmission w
+      description: Edit assignment details or extend due date; preserves submissions;
+        new deadline governs late-flagging and resubmission window; reschedules reminders.
+      operationId: patch_assignments_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{title?, instructions?, due_date?, max_marks?, reminders_enabled?}'
+      responses:
+        '200':
+          description: '{id, ...}'
+      security:
+      - bearerAuth: []
+  /assignments/{id}/grade:
+    get:
+      summary: Student views own released marks and feedback; shows pending if not
+        released; never another student's data.
+      description: Student views own released marks and feedback; shows pending if
+        not released; never another student's data.
+      operationId: get_assignments_id_grade
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{marks, max_marks, feedback} or {status: pending}'
+      security:
+      - bearerAuth: []
+  /assignments/{id}/release:
+    post:
+      summary: Release grades for the assignment; only then are marks visible to students;
+        enqueues per-student grade emails.
+      description: Release grades for the assignment; only then are marks visible
+        to students; enqueues per-student grade emails.
+      operationId: post_assignments_id_release
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{}'
+      responses:
+        '200':
+          description: 202 released
+      security:
+      - bearerAuth: []
+  /assignments/{id}/submissions:
+    get:
+      summary: Instructor lists submitting and non-submitting students; students see
+        only their own.
+      description: Instructor lists submitting and non-submitting students; students
+        see only their own.
+      operationId: get_assignments_id_submissions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 'instructor: [{student_id, submitted_at, is_late, graded}];
+            student: own submission only'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Student submits a file (validated type/size, stored in S3) or typed
+        answer; recorded with timestamp; late-flagged if pas
+      description: Student submits a file (validated type/size, stored in S3) or typed
+        answer; recorded with timestamp; late-flagged if past due; replaces prior
+        submission as latest if before deadline.
+      operationId: post_assignments_id_submissions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{text_answer} or multipart file'
+      responses:
+        '200':
+          description: '{id, submitted_at, is_late, file_name?} or 400 disallowed
+            type/size / empty answer / deadline passed'
+      security:
+      - bearerAuth: []
+  /auth/login:
+    post:
+      summary: Authenticate and return an opaque session token in the body; generic
+        error on failure.
+      description: Authenticate and return an opaque session token in the body; generic
+        error on failure.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: '{token, user: {id, role}} or 401 generic'
+  /auth/logout:
+    post:
+      summary: Revoke the current session token server-side.
+      description: Revoke the current session token server-side.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (none)
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/password-reset/confirm:
+    post:
+      summary: Set a new password via a valid, unexpired link; invalidates prior reset
+        links; stores hash.
+      description: Set a new password via a valid, unexpired link; invalidates prior
+        reset links; stores hash.
+      operationId: post_auth_password_reset_confirm
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{token, new_password}'
+      responses:
+        '200':
+          description: 204 or 400 invalid/expired
+  /auth/password-reset/request:
+    post:
+      summary: Send a time-limited reset link to a registered email; neutral confirmation
+        regardless of registration.
+      description: Send a time-limited reset link to a registered email; neutral confirmation
+        regardless of registration.
+      operationId: post_auth_password_reset_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email}'
+      responses:
+        '200':
+          description: 202 neutral confirmation
+  /auth/signup:
+    post:
+      summary: 'Create an account after explicit DPDP consent; validates password
+        strength, rejects duplicate email without disclosure, '
+      description: Create an account after explicit DPDP consent; validates password
+        strength, rejects duplicate email without disclosure, stores password hashed,
+        records consent with timestamp.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password, full_name, role, consent_given, notice_version}'
+      responses:
+        '200':
+          description: '{token, user: {id, role}} or 409 generic email-in-use / 422
+            strength rule failed'
+  /consent/withdraw:
+    post:
+      summary: Withdraw DPDP consent; records event and informs user of next steps
+        and timeframe.
+      description: Withdraw DPDP consent; records event and informs user of next steps
+        and timeframe.
+      operationId: post_consent_withdraw
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{}'
+      responses:
+        '200':
+          description: 202 with timeframe note
+      security:
+      - bearerAuth: []
+  /courses:
+    post:
+      summary: Instructor creates a course and gets a unique join code.
+      description: Instructor creates a course and gets a unique join code.
+      operationId: post_courses
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{name}'
+      responses:
+        '200':
+          description: '{id, name, join_code}'
+      security:
+      - bearerAuth: []
+  /courses/join:
+    post:
+      summary: Student enrols with a join code; refuses invalid/revoked codes.
+      description: Student enrols with a join code; refuses invalid/revoked codes.
+      operationId: post_courses_join
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{join_code}'
+      responses:
+        '200':
+          description: '{course: {id, name}} or 400 invalid code'
+      security:
+      - bearerAuth: []
+  /courses/{id}/assignments:
+    post:
+      summary: Create an assignment with title, instructions, optional attachment,
+        due date, max marks and submission type; validates f
+      description: Create an assignment with title, instructions, optional attachment,
+        due date, max marks and submission type; validates fields, rejects past due
+        date and non-positive marks; stores attachment in S3; enqueues new-assignment
+        emails.
+      operationId: post_courses_id_assignments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{title, instructions, due_date, max_marks, submission_type,
+                reminders_enabled, attachment(multipart)}'
+      responses:
+        '200':
+          description: '{id, ...} or 422 invalid field'
+      security:
+      - bearerAuth: []
+  /courses/{id}/join-code:
+    post:
+      summary: Regenerate or revoke the join code so only the current code works.
+      description: Regenerate or revoke the join code so only the current code works.
+      operationId: post_courses_id_join_code
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{action: regenerate|revoke}'
+      responses:
+        '200':
+          description: '{join_code, join_code_active}'
+      security:
+      - bearerAuth: []
+  /courses/{id}/roster:
+    get:
+      summary: Instructor views the roster.
+      description: Instructor views the roster.
+      operationId: get_courses_id_roster
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '[{student_id, email, status}]'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Instructor adds a student by email (enrol or invite).
+      description: Instructor adds a student by email (enrol or invite).
+      operationId: post_courses_id_roster
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email}'
+      responses:
+        '200':
+          description: 201 roster entry
+      security:
+      - bearerAuth: []
+  /courses/{id}/roster/{student_id}:
+    delete:
+      summary: Remove a student; they lose course access but submitted work stays
+        for grading records.
+      description: Remove a student; they lose course access but submitted work stays
+        for grading records.
+      operationId: delete_courses_id_roster_student_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: student_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /dashboard/instructor:
+    get:
+      summary: 'Instructor dashboard: courses and assignments with counts of submissions
+        received, ungraded and late-flagged.'
+      description: 'Instructor dashboard: courses and assignments with counts of submissions
+        received, ungraded and late-flagged.'
+      operationId: get_dashboard_instructor
+      parameters: []
+      responses:
+        '200':
+          description: '{courses:[...], assignments:[{id, title, received, ungraded,
+            late}]}'
+      security:
+      - bearerAuth: []
+  /dashboard/student:
+    get:
+      summary: 'Student dashboard: assignments grouped by status (to do with due dates,
+        submitted, graded) across enrolled courses.'
+      description: 'Student dashboard: assignments grouped by status (to do with due
+        dates, submitted, graded) across enrolled courses.'
+      operationId: get_dashboard_student
+      parameters: []
+      responses:
+        '200':
+          description: '{to_do:[...], submitted:[...], graded:[...]}'
+      security:
+      - bearerAuth: []
+  /submissions/{id}/grade:
+    post:
+      summary: Instructor records marks within 0..max_marks and optional feedback;
+        rejects out-of-range; writes grade audit entry.
+      description: Instructor records marks within 0..max_marks and optional feedback;
+        rejects out-of-range; writes grade audit entry.
+      operationId: post_submissions_id_grade
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{marks, feedback}'
+      responses:
+        '200':
+          description: '{id, marks, feedback} or 422 invalid range'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        full_name:
+          type: string
+        role:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        anonymised_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - role
+      - is_active
+      - created_at
+    consent_records:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        notice_version:
+          type: string
+        consented_at:
+          type: string
+          format: date-time
+        withdrawn_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - notice_version
+      - consented_at
+    deletion_requests:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+        completed_at:
+          type: string
+          format: date-time
+        retained_records_note:
+          type: string
+      required:
+      - id
+      - user_id
+      - requested_at
+      - status
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_active_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - created_at
+      - last_active_at
+      - expires_at
+    password_resets:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - expires_at
+    courses:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        instructor_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        join_code:
+          type: string
+        join_code_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - instructor_id
+      - name
+      - join_code_active
+      - created_at
+    enrollments:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        enrolled_at:
+          type: string
+          format: date-time
+        removed_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - course_id
+      - student_id
+      - status
+      - enrolled_at
+    assignments:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        instructions:
+          type: string
+        attachment_s3_key:
+          type: string
+        submission_type:
+          type: string
+        due_date:
+          type: string
+          format: date-time
+        max_marks:
+          type: number
+        reminders_enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - course_id
+      - title
+      - submission_type
+      - due_date
+      - max_marks
+      - reminders_enabled
+      - created_at
+    submissions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        assignment_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        submission_type:
+          type: string
+        text_answer:
+          type: string
+        file_s3_key:
+          type: string
+        file_name:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+        is_late:
+          type: boolean
+        is_latest:
+          type: boolean
+      required:
+      - id
+      - assignment_id
+      - student_id
+      - submission_type
+      - submitted_at
+      - is_late
+      - is_latest
+    grades:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        marks:
+          type: number
+        feedback:
+          type: string
+        graded_by:
+          type: string
+          format: uuid
+        graded_at:
+          type: string
+          format: date-time
+        released_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - submission_id
+      - marks
+      - graded_by
+      - graded_at
+    grade_audit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        grade_id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        old_marks:
+          type: number
+        new_marks:
+          type: number
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - grade_id
+      - actor_id
+      - action
+      - occurred_at
